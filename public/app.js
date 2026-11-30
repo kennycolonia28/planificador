@@ -629,11 +629,11 @@ let rtNeedReord=false;
 /* hora mínima de inicio de una tarea de rutina según su momento */
 const RTPS={m:0,t:720,n:1080};
 /* una tarea soltada dentro de la tarjeta Tarde o Noche queda anclada a ese momento hoy (pt/ptDay); si no, las rutinas usan su momento */
-const rtStart=t=>{if(t.sep)return 0;if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
+const rtStart=t=>{if(t.sep)return 0;if(t.pt&&t.ptDay===dk())return RTPS[t.pt]||0;if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
 let dropPart=null;
 document.addEventListener("drop",e=>{const c=e.target.closest&&e.target.closest(".pcard");dropPart=c?c.dataset.p:null},true);
 document.addEventListener("dragend",()=>setTimeout(()=>{dropPart=null},0));
-const anchorPart=items=>{dropPart=null;return;const p=dropPart;dropPart=null;if(!p)return;items.forEach(x=>{if(x.sep)return;x.pt=p;x.ptDay=dk()})};
+const anchorPart=items=>{const p=dropPart;dropPart=null;if(!p)return;items.forEach(x=>{if(x.sep)return;x.pt=p;x.ptDay=dk()})};
 const partOf=m=>m<720?"m":m<1080?"t":"n";
 const RTP=["m","t","n"],RTPN={m:"Mañana",t:"Tarde",n:"Noche"},RTPH={m:"6 a.m. – 12 p.m.",t:"12 p.m. – 6 p.m.",n:"6 p.m. – 12 a.m."};
 const rtGuess=t=>/almor|almuer|lunch|comer\b|comida/i.test(t||"")?"t":/cen(a|ar)\b|descon|noche|dormir|acostar/i.test(t||"")?"n":"m";
@@ -784,7 +784,7 @@ function render(){
       d.innerHTML=`<b>${RTPN[pt]}</b><i>${RTPH[pt]}</i><span>${durMin(pMin[pt])}</span>`;card.appendChild(d);box.appendChild(card)};
     const hoyPt=t=>partOf(plan[t.id].s);
     /* tarjeta de un momento para los eventos del calendario (la crea en su lugar si ese momento no tiene tareas) */
-    const ptCardAt=pt=>L.querySelector(".bgrp.day");const ptCardAtOld=pt=>{let c=L.querySelector(`.bgrp.day .pcard[data-p="${pt}"]`);if(c)return c;const bx=L.querySelector(".bgrp.day");if(!bx)return null;
+    const ptCardAt=pt=>{let c=L.querySelector(`.bgrp.day .pcard[data-p="${pt}"]`);if(c)return c;const bx=L.querySelector(".bgrp.day");if(!bx)return null;
       const keep=card,keepPt=lastPt;ptCard(bx,pt);c=card;card=keep;lastPt=keepPt;
       const nx=[...bx.querySelectorAll(":scope>.pcard")].find(x=>RTP.indexOf(x.dataset.p)>RTP.indexOf(pt));if(nx)bx.insertBefore(c,nx);return c};
     /* un solo recuadro por día; dentro, una línea separa cada bloque */
@@ -792,7 +792,7 @@ function render(){
     groups.forEach(g=>{
       if(g.o!==day){day=g.o;box=document.createElement("div");box.className="bgrp day";L.appendChild(box);
         if(zone==="sem"){const h=document.createElement("div");h.className="dayh";h.textContent=DNL[wd(g.o)];box.appendChild(h)}}
-      const today=false; /* Hoy ya no se divide en tarjetas Mañana/Tarde/Noche: lista libre con tareas y separadores */
+      const today=zone==="hoy"&&g.o===0;
       if(today){card=null;const f=g.tasks.find(t=>!t.sep||pMin[hoyPt(t)])||g.tasks[0];const pt=hoyPt(f);if(pt!==lastPt||!card)ptCard(box,pt)}
       const tgt=()=>today&&card?card:box;
       if(g.b&&!S.noBlk){const st=g.o===0?Math.max(toM(g.b[0]),from):toM(g.b[0]),cap=Math.max(0,toM(g.b[1])-st),used=mm(g.tasks);
