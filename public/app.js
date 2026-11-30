@@ -231,8 +231,8 @@ const ZN={hoy:"Hoy",cola:"Cola"};
 function moveTo(id,zone,beforeId,quiet){
   const t=S.tasks.find(x=>x.id===id);if(!t||t.done)return false;
   const curZone=Object.keys(lastSec).find(z=>lastSec[z].includes(id));
-  /* un separador arrastra su grupo: las tareas que tiene debajo, hasta el siguiente separador */
-  if(t.sep&&curZone){const L=lastSec[curZone],k=L.indexOf(id),grp=[id];
+  /* (desactivado) un separador ya no arrastra su grupo; antes arrastraba las tareas que tiene debajo, hasta el siguiente separador */
+  if(false&&t.sep&&curZone){const L=lastSec[curZone],k=L.indexOf(id),grp=[id];
     for(let i=k+1;i<L.length;i++){const x=S.tasks.find(y=>y.id===L[i]);if(!x||x.sep)break;grp.push(L[i])}
     if(grp.length>1)return moveGroup(grp,curZone,zone,beforeId,quiet)}
   /* subir a Hoy algo que no cabe: no se mueve y sale la alerta */
