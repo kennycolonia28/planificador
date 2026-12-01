@@ -123,6 +123,7 @@ details.old[open] summary::before{content:"▾ "}
 .ug.on{opacity:1;filter:none}
 .row:hover{background:var(--soft)}
 .row.np,.row.tall.np{background:rgba(250,204,21,.16)}
+.endsel select{font:inherit;font-weight:600;border:1px solid var(--line,#ccc);border-radius:6px;padding:1px 4px;background:transparent;color:inherit}
 .row.np:hover{background:rgba(250,204,21,.28)}
 .row.over{border-top:2px solid var(--accent)}
 .row.drag{opacity:.4}
@@ -1009,7 +1010,7 @@ details.synth .sg{margin-top:14px}
   </section>
   <section class="panel lp" aria-label="Bloques de trabajo">
     <div class="head"><h2>Bloques de trabajo <span class="wtot" id="wkTot"></span></h2><label class="note maxw">Máximo por día <select id="maxH" aria-label="Máximo de horas por día"></select></label></div>
-    <div class="blkm"><span class="seg" id="blkMode" role="group" aria-label="Cómo se arma Hoy"><button type="button" data-m="si">Con bloques</button><button type="button" data-m="no">Sin bloques (hasta medianoche)</button></span><span class="note" id="blkNote"></span></div>
+    <div class="blkm"><span class="seg" id="blkMode" role="group" aria-label="Cómo se arma Hoy"><button type="button" data-m="si">Con bloques</button><button type="button" data-m="no">Sin bloques</button></span><span class="note" id="blkNote"></span></div>
     <div class="week" id="week"></div>
     <p class="note">Toca una hora para cambiarla y confirma con <b>Guardar</b>. <span id="wkMsg" role="status" style="font-weight:500"></span></p>
   </section>

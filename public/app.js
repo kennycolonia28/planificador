@@ -88,13 +88,16 @@ const $=id=>document.getElementById(id);
 const cat=id=>S.cats.find(c=>c.id===id)||{name:"Sin categoría",color:"#999999",lvl:9};
 const toM=t=>{const[a,b]=(t||"0:0").split(":").map(Number);return a*60+b};
 const fmt=m=>Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
-const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const hm=m=>String(Math.floor((m>1440?m%1440:m)/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const nowM=()=>{const d=new Date();return Math.ceil((d.getHours()*60+d.getMinutes())/5)*5};
 const wd=o=>{const d=new Date();d.setDate(d.getDate()+o);return d.getDay()};
 const capDay=w=>S.week[w].reduce((a,b)=>a+Math.max(0,toM(b[1])-toM(b[0])),0);
 /* modo "Sin bloques": Hoy es un solo tramo desde la hora actual hasta la medianoche (los bloques guardados no se tocan) */
-const BL=w=>S.noBlk?[["00:00","24:00"]]:S.week[w];
+/* hora de cierre de Hoy (modo sin bloques): puede pasar de medianoche, ej. 26:00 = 2 a.m. */
+const endEff=()=>{const e=S.endM>0?S.endM:1440;return e>1440&&nowM()<e-1440?e-1440:e};
+const hmL=m=>Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
+const BL=w=>S.noBlk?[["00:00",w===wd(0)?hmL(endEff()):"24:00"]]:S.week[w];
 /* tiempo de hoy menos tus eventos de Google Calendar (si está activado "Respetar mis eventos") */
 const BLt=()=>{const base=BL(wd(0));if(typeof G==="undefined"||!G||!(S.gcal&&S.gcal.read!==false)||!G.busy.length)return base;
   let sl=base.map(b=>[toM(b[0]),toM(b[1])]);
@@ -630,11 +633,11 @@ let rtNeedReord=false;
 /* hora mínima de inicio de una tarea de rutina según su momento */
 const RTPS={m:0,t:720,n:1080};
 /* una tarea soltada dentro de la tarjeta Tarde o Noche queda anclada a ese momento hoy (pt/ptDay); si no, las rutinas usan su momento */
-const rtStart=t=>{if(t.sep)return 0;if(t.pt&&t.ptDay===dk())return RTPS[t.pt]||0;if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
+const rtStart=t=>{if(t.sep)return 0;if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
 let dropPart=null;
 document.addEventListener("drop",e=>{const c=e.target.closest&&e.target.closest(".pcard");dropPart=c?c.dataset.p:null},true);
 document.addEventListener("dragend",()=>setTimeout(()=>{dropPart=null},0));
-const anchorPart=items=>{const p=dropPart;dropPart=null;if(!p)return;items.forEach(x=>{if(x.sep)return;x.pt=p;x.ptDay=dk()})};
+const anchorPart=items=>{dropPart=null;return;const p=dropPart;dropPart=null;if(!p)return;items.forEach(x=>{if(x.sep)return;x.pt=p;x.ptDay=dk()})};
 const partOf=m=>m<720?"m":m<1080?"t":"n";
 const RTP=["m","t","n"],RTPN={m:"Mañana",t:"Tarde",n:"Noche"},RTPH={m:"6 a.m. – 12 p.m.",t:"12 p.m. – 6 p.m.",n:"6 p.m. – 12 a.m."};
 const rtGuess=t=>/almor|almuer|lunch|comer\b|comida/i.test(t||"")?"t":/cen(a|ar)\b|descon|noche|dormir|acostar/i.test(t||"")?"n":"m";
@@ -785,7 +788,7 @@ function render(){
       d.innerHTML=`<b>${RTPN[pt]}</b><i>${RTPH[pt]}</i><span>${durMin(pMin[pt])}</span>`;card.appendChild(d);box.appendChild(card)};
     const hoyPt=t=>partOf(plan[t.id].s);
     /* tarjeta de un momento para los eventos del calendario (la crea en su lugar si ese momento no tiene tareas) */
-    const ptCardAt=pt=>{let c=L.querySelector(`.bgrp.day .pcard[data-p="${pt}"]`);if(c)return c;const bx=L.querySelector(".bgrp.day");if(!bx)return null;
+    const ptCardAt=pt=>L.querySelector(".bgrp.day");const ptCardAtOld=pt=>{let c=L.querySelector(`.bgrp.day .pcard[data-p="${pt}"]`);if(c)return c;const bx=L.querySelector(".bgrp.day");if(!bx)return null;
       const keep=card,keepPt=lastPt;ptCard(bx,pt);c=card;card=keep;lastPt=keepPt;
       const nx=[...bx.querySelectorAll(":scope>.pcard")].find(x=>RTP.indexOf(x.dataset.p)>RTP.indexOf(pt));if(nx)bx.insertBefore(c,nx);return c};
     /* un solo recuadro por día; dentro, una línea separa cada bloque */
@@ -793,7 +796,7 @@ function render(){
     groups.forEach(g=>{
       if(g.o!==day){day=g.o;box=document.createElement("div");box.className="bgrp day";L.appendChild(box);
         if(zone==="sem"){const h=document.createElement("div");h.className="dayh";h.textContent=DNL[wd(g.o)];box.appendChild(h)}}
-      const today=zone==="hoy"&&g.o===0;
+      const today=false; /* Hoy ya no se divide en tarjetas: lista única, con tareas y separadores */
       if(today){card=null;const f=g.tasks.find(t=>!t.sep||pMin[hoyPt(t)])||g.tasks[0];const pt=hoyPt(f);if(pt!==lastPt||!card)ptCard(box,pt)}
       const tgt=()=>today&&card?card:box;
       if(g.b&&!S.noBlk){const st=g.o===0?Math.max(toM(g.b[0]),from):toM(g.b[0]),cap=Math.max(0,toM(g.b[1])-st),used=mm(g.tasks);
@@ -816,7 +819,8 @@ function render(){
   secHead(L,`Hoy · ${DNL[wd(0)]} · desde ${hm(from)}`,"hoy");rowsWithBlocks(hoy,"hoy",t=>hr(t));
   {const hb=L.querySelectorAll(".bgrp.day .pcard, .bgrp.day:not(.parts)");if(hoy.length&&hb.length)endZ(hb[hb.length-1],"hoy")}
   if(!hoy.length)empty("Nada en Hoy. Arrastra aquí una tarea desde Cola (o usa el botón de la tarea → Hoy).","hoy");
-  foot(sumLine(hoy,capHoy),"hoy");
+  foot(sumLine(hoy,capHoy)+(S.noBlk?`<span class="endsel"> · Trabajo hasta <select id="endSel" aria-label="Hora de cierre de hoy">${Array.from({length:17},(_,i)=>1080+i*30).map(m=>`<option value="${m}"${(S.endM>0?S.endM:1440)===m?" selected":""}>${ampm(hmL(m))}${m>1440?" (madrugada)":""}</option>`).join("")}</select></span>`:""),"hoy");
+  {const es=$("endSel");if(es){es.onclick=e=>e.stopPropagation();es.onchange=()=>{S.endM=+es.value;commit();flashU("Hoy termina a las "+ampm(hmL(S.endM)).toLowerCase())}}}
   const shC=secHead(L,`Cola`,"cola","wait");if(cola.length){const fb=document.createElement("button");fb.type="button";fb.className="sbt";fb.textContent="Llenar Hoy ↑";fb.title="Sube a Hoy las tareas de Cola que quepan en el tiempo libre de hoy";fb.onclick=fillHoy;shC.insertBefore(fb,shC.querySelector(".sbt"));}
   calcSep(cola);
   if(cola.length){const box=document.createElement("div");box.className="bgrp cq";cola.forEach(t=>box.appendChild(t.sep?sepRow(t,"cola"):taskRow(t,"cola","cola")));endZ(box,"cola");L.appendChild(box)}
@@ -851,7 +855,7 @@ function render(){
   $("vf").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.view=b.dataset.v||null;commit()});
 }
 function wkMsg(t,bad){const m=$("wkMsg");m.textContent=t;m.style.color=bad?"var(--hot)":"var(--ok)";clearTimeout(wkMsg.t);wkMsg.t=setTimeout(()=>m.textContent="",4000)}
-const ampm=t=>{const m=toM(t),h=Math.floor(m/60),h12=h%12||12;return String(h12).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+" "+(h<12?"a.m.":"p.m.")};
+const ampm=t=>{const m=toM(t),h=Math.floor(m/60)%24,h12=h%12||12;return String(h12).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+" "+(h<12?"a.m.":"p.m.")};
 /* selector de hora propio, con botón Guardar */
 const TP=document.createElement("div");TP.className="tp";TP.hidden=true;TP.setAttribute("role","dialog");TP.setAttribute("aria-label","Elegir hora");document.body.appendChild(TP);
 let tpCtx=null;
@@ -1280,7 +1284,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!GE.hidden)GE.hidde
 function renderWeek(){
   const W=$("week");W.innerHTML="";
   const md=$("blkMode");if(md){md.querySelectorAll("button").forEach(b=>{const on=(b.dataset.m==="no")===!!S.noBlk;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
-    $("blkNote").textContent=S.noBlk?"Sin bloques: Hoy usa todo el tiempo desde la hora actual hasta la medianoche. Tus bloques quedan guardados por si vuelves a usarlos.":"Con bloques: las tareas de Hoy encajan en los horarios de abajo; lo que no cabe baja a Cola."}
+    $("blkNote").textContent=S.noBlk?"Sin bloques: Hoy usa todo el tiempo desde la hora actual hasta tu hora de cierre (se cambia abajo de la lista de Hoy). Tus bloques quedan guardados por si vuelves a usarlos.":"Con bloques: las tareas de Hoy encajan en los horarios de abajo; lo que no cabe baja a Cola."}
   W.classList.toggle("off",!!S.noBlk);
   [1,2,3,4,5,6,0].forEach(w=>{const C=capDay(w),r=document.createElement("div");r.className="wd"+(w===wd(0)?" today":"");
     r.innerHTML=`<b>${DN[w]}</b><div class="chips"></div><span class="cap">${fmt(C)} h</span>`;
