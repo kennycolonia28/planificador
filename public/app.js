@@ -633,11 +633,11 @@ let rtNeedReord=false;
 /* hora mínima de inicio de una tarea de rutina según su momento */
 const RTPS={m:0,t:720,n:1080};
 /* una tarea soltada dentro de la tarjeta Tarde o Noche queda anclada a ese momento hoy (pt/ptDay); si no, las rutinas usan su momento */
-const rtStart=t=>{if(t.sep)return 0;if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
+const rtStart=t=>{if(t.sep)return 0;if(t.rtFree===dk())return 0; /* la moviste a mano hoy: ya no espera su momento */if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
 let dropPart=null;
 document.addEventListener("drop",e=>{const c=e.target.closest&&e.target.closest(".pcard");dropPart=c?c.dataset.p:null},true);
 document.addEventListener("dragend",()=>setTimeout(()=>{dropPart=null},0));
-const anchorPart=items=>{dropPart=null;return;const p=dropPart;dropPart=null;if(!p)return;items.forEach(x=>{if(x.sep)return;x.pt=p;x.ptDay=dk()})};
+const anchorPart=items=>{dropPart=null;items.forEach(x=>{if(x.rt&&!x.sep)x.rtFree=dk()});return;const p=dropPart;dropPart=null;if(!p)return;items.forEach(x=>{if(x.sep)return;x.pt=p;x.ptDay=dk()})};
 const partOf=m=>m<720?"m":m<1080?"t":"n";
 const RTP=["m","t","n"],RTPN={m:"Mañana",t:"Tarde",n:"Noche"},RTPH={m:"6 a.m. – 12 p.m.",t:"12 p.m. – 6 p.m.",n:"6 p.m. – 12 a.m."};
 const rtGuess=t=>/almor|almuer|lunch|comer\b|comida/i.test(t||"")?"t":/cen(a|ar)\b|descon|noche|dormir|acostar/i.test(t||"")?"n":"m";
