@@ -792,6 +792,8 @@ function render(){
       const keep=card,keepPt=lastPt;ptCard(bx,pt);c=card;card=keep;lastPt=keepPt;
       const nx=[...bx.querySelectorAll(":scope>.pcard")].find(x=>RTP.indexOf(x.dataset.p)>RTP.indexOf(pt));if(nx)bx.insertBefore(c,nx);return c};
     /* un solo recuadro por día; dentro, una línea separa cada bloque */
+    /* líneas automáticas del día: Tarde (12 p.m.) y Noche (6 p.m.), solo las que aún no pasaron */
+    const secOf=m=>m<720?0:m<1080?1:2;let curSec=secOf(from);
     let box=null,day=null;
     groups.forEach(g=>{
       if(g.o!==day){day=g.o;box=document.createElement("div");box.className="bgrp day";L.appendChild(box);
@@ -804,6 +806,7 @@ function render(){
         d.innerHTML=`<b>Bloque ${g.i+1}</b><span>${ampm(g.b[0])} – ${ampm(g.b[1])}</span><span class="bt${used>=cap?" full":""}">${fmt(used)} h de ${fmt(cap)} h</span>`;
         tgt().appendChild(d);zoneDrop(d,zone)}
       g.tasks.forEach(t=>{
+        if(zone==="hoy"&&g.o===0&&!t.sep&&plan[t.id]&&plan[t.id].o===0){const k=secOf(plan[t.id].s);if(k>curSec){curSec=k;const d=document.createElement("div");d.className="autosep";d.innerHTML=k===1?"<b>Tarde</b><span>desde 12 p.m.</span>":"<b>Noche</b><span>desde 6 p.m.</span>";tgt().appendChild(d)}}
         if(today){const pt=hoyPt(t);if(pt!==lastPt&&!(t.sep&&!pMin[pt]))ptCard(box,pt)}
         const el=t.sep?sepRow(t,zone):taskRow(t,whenFn(t),zone);if(plan[t.id])el.dataset.s=plan[t.id].s;tgt().appendChild(el)})});
     if(zone==="hoy")gEventRows(L,ptCardAt,pT);

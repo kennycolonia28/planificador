@@ -123,7 +123,11 @@ details.old[open] summary::before{content:"▾ "}
 .ug.on{opacity:1;filter:none}
 .row:hover{background:var(--soft)}
 .row.np,.row.tall.np{background:rgba(250,204,21,.16)}
-.endsel select{font:inherit;font-weight:600;border:1px solid var(--line,#ccc);border-radius:6px;padding:1px 4px;background:transparent;color:inherit}
+.autosep{display:flex;align-items:center;gap:10px;margin:8px 4px 4px 34px;color:var(--muted);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.autosep::before,.autosep::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--muted) 45%,transparent)}
+.autosep span{font-weight:500;text-transform:none;letter-spacing:0}
+.endsel{white-space:nowrap}
+.endsel select{width:auto!important;display:inline-block;font:inherit;font-weight:600;border:1px solid var(--line,#ccc);border-radius:6px;padding:1px 4px;background:transparent;color:inherit}
 .row.np:hover{background:rgba(250,204,21,.28)}
 .row.over{border-top:2px solid var(--accent)}
 .row.drag{opacity:.4}
