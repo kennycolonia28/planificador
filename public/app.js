@@ -389,6 +389,7 @@ addEventListener("resize",()=>{if(!BF.hidden)bfmtPlace()});
 function taskRow(t,when,zone){
   const c=cat(t.cat),d=document.createElement("div");
   d.className="row"+(t.done?" done":"")+(!t.done&&!(t.min>0)?" notime":"");
+  if(!c.proj&&!t.done)d.classList.add("np"); /* no es de un proyecto: fila en amarillo suave */
   /* "Altura por tiempo": hasta 30 min tamaño normal; desde ahí crece proporcional a los minutos, sin tope */
   if(S.tall&&!t.done&&t.min>30){d.classList.add("tall");d.style.setProperty("--h",Math.round(24*t.min/30)+"px");d.style.setProperty("--rc",c.color)}
   if(!t.done&&S.view&&(S.view==="none"?!!tagOf(t.tag):t.tag!==S.view))d.hidden=true;
