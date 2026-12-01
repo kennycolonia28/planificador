@@ -122,6 +122,17 @@ details.old[open] summary::before{content:"▾ "}
 .ug{border:none;background:none;padding:0;font-size:15px;line-height:1;opacity:.25;filter:grayscale(1)}
 .ug.on{opacity:1;filter:none}
 .row:hover{background:var(--soft)}
+.row[data-tid]{position:relative}
+.selc{position:absolute;left:-15px;top:50%;transform:translateY(-50%);width:13px;height:13px;margin:0;opacity:0;cursor:pointer;accent-color:#2563eb}
+.row:hover>.selc,body.hasSel .selc,.selc:checked{opacity:1}
+.row.sel{outline:2px solid #3b82f6;outline-offset:-2px;background:rgba(59,130,246,.12)!important}
+#selbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);padding:8px 12px;border-radius:12px;background:var(--ink,#1f2937);color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.28);font:500 13px var(--body)}
+#selbar[hidden]{display:none}
+#selbar .seld{opacity:.75;font-family:var(--mono)}
+#selbar button,#selbar select{font:inherit;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;max-width:170px}
+#selbar select option{color:#000}
+#selbar button:hover{background:rgba(255,255,255,.16)}
+@media (max-width:760px){.selc{left:-9px}}
 .row.np,.row.tall.np{background:rgba(176,124,74,.15)}
 .autosep{display:flex;align-items:center;gap:10px;margin:8px 4px 4px 34px;color:var(--muted);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .autosep::before,.autosep::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--muted) 45%,transparent)}

@@ -231,7 +231,35 @@ function catOpts(sel){const o=c=>`<option value="${c.id}"${c.id===sel?" selected
 let dragId=null,dragR=null;
 let lastSec={hoy:[],cola:[]};
 const ZN={hoy:"Hoy",cola:"Cola"};
+/* ===== selección múltiple: casillas en las filas; arrastrar una seleccionada mueve todas ===== */
+const SEL=new Set();let selLast=null,inMany=false;
+const selOrder=()=>[...lastSec.hoy,...lastSec.cola].filter(id=>{const x=S.tasks.find(y=>y.id===id);return x&&!x.sep&&!x.done});
+function moveMany(zone,beforeId){
+  const ids=selOrder().filter(id=>SEL.has(id));if(!ids.length)return false;if(beforeId&&SEL.has(beforeId))return false;
+  inMany=true;let n=0;try{ids.forEach(id=>{if(moveTo(id,zone,beforeId,true))n++})}finally{inMany=false}
+  SEL.clear();selLast=null;render();
+  flash(n===ids.length?`${n} tareas movidas a ${ZN[zone]}.`:`${n} de ${ids.length} tareas movidas a ${ZN[zone]} (las demás no caben en el tiempo de hoy).`);return true}
+function selRefresh(){
+  [...SEL].forEach(id=>{const x=S.tasks.find(y=>y.id===id);if(!x||x.done||x.sep)SEL.delete(id)});
+  document.body.classList.toggle("hasSel",SEL.size>0);
+  document.querySelectorAll(".row[data-tid]").forEach(r=>{const on=SEL.has(r.dataset.tid);r.classList.toggle("sel",on);const c=r.querySelector(".selc");if(c)c.checked=on});
+  let bar=document.getElementById("selbar");
+  if(!SEL.size){if(bar)bar.hidden=true;return}
+  if(!bar){bar=document.createElement("div");bar.id="selbar";document.body.appendChild(bar);
+    bar.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const a=b.dataset.a;
+      if(a==="x"){SEL.clear();selRefresh()}
+      else if(a==="hoy"||a==="cola")moveMany(a,null);
+      else if(a==="ok"){const ids=[...SEL];ids.forEach(id=>{const x=S.tasks.find(y=>y.id===id);if(x){x.done=true;x.doneOn=dk();x.doneAt=Date.now();x.doneCat=x.cat}});SEL.clear();commit();flash(ids.length+" tareas completadas.")}});
+    bar.addEventListener("change",e=>{if(e.target.id!=="selAfter"||!e.target.value)return;const tid=e.target.value;
+      const z=lastSec.hoy.includes(tid)?"hoy":"cola",L=lastSec[z],i=L.indexOf(tid);let nx=null;for(let k=i+1;k<L.length;k++)if(!SEL.has(L[k])){nx=L[k];break}
+      moveMany(z,nx)})}
+  const ids=selOrder().filter(id=>SEL.has(id)),tot=ids.reduce((a,id)=>a+Math.max(0,(S.tasks.find(y=>y.id===id).min|0)),0);
+  const opts=selOrder().filter(id=>!SEL.has(id)).map(id=>`<option value="${id}">${esc(plain(S.tasks.find(y=>y.id===id).text).slice(0,40))}</option>`).join("");
+  bar.hidden=false;
+  bar.innerHTML=`<b>${ids.length} seleccionada${ids.length===1?"":"s"}</b><span class="seld">${tot?durMin(tot):""}</span><button type="button" data-a="hoy">↑ Hoy</button><button type="button" data-a="cola">↓ Cola</button><select id="selAfter" aria-label="Mover después de"><option value="">Después de…</option>${opts}</select><button type="button" data-a="ok">✓ Completar</button><button type="button" data-a="x" class="ghost">Cancelar</button>`}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&SEL.size&&!e.target.closest("[contenteditable],input,select,textarea")){SEL.clear();selRefresh()}});
 function moveTo(id,zone,beforeId,quiet){
+  if(!inMany&&SEL.size>1&&SEL.has(id))return moveMany(zone,beforeId);
   const t=S.tasks.find(x=>x.id===id);if(!t||t.done)return false;
   const curZone=Object.keys(lastSec).find(z=>lastSec[z].includes(id));
   /* (desactivado) un separador ya no arrastra su grupo; antes arrastraba las tareas que tiene debajo, hasta el siguiente separador */
@@ -405,6 +433,14 @@ function taskRow(t,when,zone){
   ${t.done?`<span class="when" title="${esc(metaTip(t))}">${when}</span>`:`<span class="wc"><button type="button" class="when whenb" title="Mover a Hoy o Cola">${when}${pinOf(t)&&zone!=="hoy"?" 📌":""}</button>${zone==="cola"?`<button type="button" class="uph" title="Subir esta tarea a Hoy" aria-label="Subir a Hoy">↑ Hoy</button>`:zone==="hoy"?`<button type="button" class="uph dwn" title="Bajar esta tarea a la cima de Cola" aria-label="Bajar a Cola">↓ Cola</button>`:""}</span>`}
   <button class="x" aria-label="Borrar tarea">×</button>${metaTask(t)}`;
   const q=s=>d.querySelector(s);
+  d.dataset.tid=t.id;
+  if(!t.done){const cb=document.createElement("input");cb.type="checkbox";cb.className="selc";cb.title="Seleccionar (Shift para un rango)";cb.setAttribute("aria-label","Seleccionar tarea");cb.checked=SEL.has(t.id);
+    cb.addEventListener("mousedown",e=>e.stopPropagation());
+    cb.addEventListener("click",e=>{e.stopPropagation();const L=selOrder(),i=L.indexOf(t.id);
+      if(e.shiftKey&&selLast&&L.includes(selLast)){const a=L.indexOf(selLast),lo=Math.min(a,i),hi=Math.max(a,i);for(let k=lo;k<=hi;k++)SEL.add(L[k])}
+      else{if(cb.checked)SEL.add(t.id);else SEL.delete(t.id);selLast=t.id}
+      selRefresh()});
+    d.appendChild(cb)}
   q(".dn").onclick=()=>{t.done=!t.done;t.doneOn=t.done?dk():null;t.doneAt=t.done?Date.now():null;t.doneCat=t.done?t.cat:null;commit();if(t.done)flash("Hecha: "+plain(t.text))};
   q(".cs").onchange=e=>{t.cat=e.target.value;catTouch(t.cat);commit()};
   wireRtx(q(".txt"),t);
@@ -415,8 +451,8 @@ function taskRow(t,when,zone){
   if(q(".uph"))q(".uph").onclick=()=>zone==="hoy"?moveTo(t.id,"cola",lastSec.cola[0]||null):moveTo(t.id,"hoy",null);
   if(t.done){q(".grip").style.visibility="hidden";return d}
   q(".grip").addEventListener("mousedown",()=>d.draggable=true);
-  d.addEventListener("dragstart",e=>{dragId=t.id;d.classList.add("drag");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("application/x-tarea",t.id)}catch(err){}});
-  d.addEventListener("dragend",()=>{d.draggable=false;d.classList.remove("drag");dragId=null;document.querySelectorAll(".over,.zover").forEach(x=>x.classList.remove("over","zover"))});
+  d.addEventListener("dragstart",e=>{dragId=t.id;d.classList.add("drag");if(SEL.size>1&&SEL.has(t.id))document.querySelectorAll(".row.sel").forEach(r=>r.classList.add("drag"));e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("application/x-tarea",t.id)}catch(err){}});
+  d.addEventListener("dragend",()=>{d.draggable=false;document.querySelectorAll(".row.drag").forEach(r=>r.classList.remove("drag"));dragId=null;document.querySelectorAll(".over,.zover").forEach(x=>x.classList.remove("over","zover"))});
   d.addEventListener("dragover",e=>{if(dragId){e.preventDefault();d.classList.add("over")}});
   d.addEventListener("dragleave",()=>d.classList.remove("over"));
   d.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();d.classList.remove("over");if(!dragId||dragId===t.id)return;const id=dragId;dragId=null;moveTo(id,zone,t.id)});
@@ -858,6 +894,7 @@ function render(){
   $("vf").innerHTML=`<span class="lb">Ver:</span><button type="button" class="tg all${S.view?"":" on"}" data-v="">Todas · ${openR.length}</button>`+S.tags.map(g=>`<button type="button" class="tg${S.view===g.id?" on":""}" style="--tc:${g.color}" data-v="${g.id}">${esc(g.name)} · ${cnt(g.id)}</button>`).join("")+`<button type="button" class="tg${S.view==="none"?" on":""}" style="--tc:var(--muted)" data-v="none">Sin etiqueta · ${cnt("none")}</button>`+(S.view?`<span class="note" style="margin-left:6px">Solo se ocultan las demás; los horarios no cambian.</span>`:"");
   $("vf").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.view=b.dataset.v||null;commit()});
 }
+{const _r=render;render=function(){_r.apply(this,arguments);selRefresh()}} /* tras dibujar, refresca casillas y barra de selección */
 function wkMsg(t,bad){const m=$("wkMsg");m.textContent=t;m.style.color=bad?"var(--hot)":"var(--ok)";clearTimeout(wkMsg.t);wkMsg.t=setTimeout(()=>m.textContent="",4000)}
 const ampm=t=>{const m=toM(t),h=Math.floor(m/60)%24,h12=h%12||12;return String(h12).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+" "+(h<12?"a.m.":"p.m.")};
 /* selector de hora propio, con botón Guardar */
