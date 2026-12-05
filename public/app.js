@@ -166,7 +166,7 @@ function hoyOverflow(tasks){
   (tasks||S.tasks).filter(t=>!t.done&&pinOf(t)==="hoy").forEach(t=>{const m=Math.max(0,t.min|0);if(t.sep||!m)return;
     let kk=k,pp=pos,ok=false;
     while(kk<sl.length){if(pp<sl[kk][0])pp=sl[kk][0];if(sl[kk][1]-pp>=m){pp+=m;ok=true;break}kk++}
-    if(ok){k=kk;pos=pp}else out.push(t)});
+    if(ok){k=kk;pos=pp}else if(!(t.rt&&t.rtDay===dk()))out.push(t)}); /* las rutinas de hoy nunca bajan solas a Cola */
   return out}
 function hoyFree(){const from=S.from==null?nowM():toM(S.from);
   const cap=BLt().reduce((a,b)=>a+Math.max(0,toM(b[1])-Math.max(toM(b[0]),from)),0);
@@ -275,6 +275,7 @@ function moveTo(id,zone,beforeId,quiet){
         askInfo("No hay tiempo para hoy",`«${esc(plain(t.text))}» necesita <b>${fmt(t.min)} h</b> y hoy ${free>0?`quedan libres <b>${fmt(free)} h</b>${free>=t.min?" repartidas en huecos más cortos":""}`:"ya no queda tiempo libre"}. Libera tiempo en Hoy (baja o acorta otra tarea) o amplía tus bloques.`)}
       return false}}
   if(zone!==curZone)setPin(t,zone);
+  if(t.rt)t.rtCola=zone==='cola'?dk():null;
   delete secMode[zone];if(curZone)delete secMode[curZone];S.sortUI={m:secMode,d:sortDir};
   S.tasks.splice(S.tasks.indexOf(t),1);
   let at;
@@ -692,6 +693,7 @@ function rtMake(r){const today=dk();S.tasks.push({id:uid(),cat:r.cat,text:r.text
 function spawnRoutines(){
   const today=dk();let ch=false;const n0=S.tasks.length;
   S.tasks=S.tasks.filter(t=>!(t.rt&&!t.done&&t.rtDay!==today));if(S.tasks.length!==n0)ch=true;
+  S.tasks.forEach(t=>{if(t.rt&&!t.done&&t.rtDay===today&&!t.pin&&t.rtCola!==today){t.pin=today;ch=true}}); /* si cayó a Cola sola, vuelve a Hoy; si la mandaste tú, se respeta */
   S.routines.forEach(r=>{if(r.last===today||!rtDue(r))return;r.last=today;ch=true;
     if(S.tasks.some(t=>t.rt===r.id&&t.rtDay===today))return;rtMake(r)});
   if(ch)save()}
