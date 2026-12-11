@@ -474,7 +474,12 @@ function taskRow(t,when,zone){
   d.addEventListener("dragend",()=>{d.draggable=false;document.querySelectorAll(".row.drag").forEach(r=>r.classList.remove("drag"));dragId=null;document.querySelectorAll(".over,.zover").forEach(x=>x.classList.remove("over","zover"))});
   d.addEventListener("dragover",e=>{if(dragId){e.preventDefault();d.classList.add("over")}});
   d.addEventListener("dragleave",()=>d.classList.remove("over"));
-  d.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();d.classList.remove("over");if(!dragId||dragId===t.id)return;const id=dragId;dragId=null;moveTo(id,zone,t.id)});
+  d.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();d.classList.remove("over");if(!dragId||dragId===t.id)return;const id=dragId;dragId=null;
+    /* soltar entre las tareas de Tarde o Noche: la tarea pasa a esa franja (empieza desde las 12 p.m. / 6 p.m.) si estaba en una anterior */
+    if(zone==="hoy"&&!t.done&&!t.sep&&d.dataset.s!=null){const sec=m=>m<720?0:m<1080?1:2,tg=sec(+d.dataset.s),dr=document.querySelector(`.row[data-tid="${id}"]`);
+      const mine=dr&&dr.dataset.s!=null?sec(+dr.dataset.s):(lastSec.cola.includes(id)?-1:0);
+      if(tg>=1&&mine<tg&&(!S.tasks.find(x=>x.id===id)||!S.tasks.find(x=>x.id===id).sep))return anchorAt(id,tg===1?720:1080,t.id)}
+    moveTo(id,zone,t.id)});
   return d;
 }
 const sepLabel=o=>`<label class="sepw${o.text?"":" empty"}"><span class="sepm" aria-hidden="true">${esc(o.text||"+ título")}</span><input class="sepl" size="1" value="${esc(o.text||"")}" placeholder="+ título" aria-label="Título del separador" maxlength="60"></label>`;
