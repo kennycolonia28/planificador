@@ -232,7 +232,14 @@ let dragId=null,dragR=null;
 let lastSec={hoy:[],cola:[]};
 const ZN={hoy:"Hoy",cola:"Cola"};
 /* ===== selección múltiple: casillas en las filas; arrastrar una seleccionada mueve todas ===== */
-const SEL=new Set();let selLast=null,inMany=false;
+const SEL=new Set();let selLast=null,inMany=false,anchoring=false;
+/* fijar hora: soltar sobre la línea Tarde/Noche hace que empiece a esa hora (12 p.m. / 6 p.m.) */
+function anchorAt(id,at,beforeId){
+  const ids=SEL.size>1&&SEL.has(id)?selOrder().filter(x=>SEL.has(x)):[id];
+  anchoring=true;let ok=false;try{ok=moveTo(id,"hoy",beforeId&&!ids.includes(beforeId)?beforeId:null,true)}finally{anchoring=false}
+  if(ok===false)return;
+  ids.forEach(i=>{const t=S.tasks.find(x=>x.id===i);if(t&&!t.sep){t.at=at;t.atDay=dk()}});
+  SEL.clear();commit();flash(ids.length>1?`${ids.length} tareas fijadas desde las ${ampm(hmL(at)).toLowerCase()}.`:`Empieza desde las ${ampm(hmL(at)).toLowerCase()}.`)}
 const selOrder=()=>[...lastSec.hoy,...lastSec.cola].filter(id=>{const x=S.tasks.find(y=>y.id===id);return x&&!x.sep&&!x.done});
 function moveMany(zone,beforeId){
   const ids=selOrder().filter(id=>SEL.has(id));if(!ids.length)return false;if(beforeId&&SEL.has(beforeId))return false;
@@ -275,6 +282,7 @@ function moveTo(id,zone,beforeId,quiet){
         askInfo("No hay tiempo para hoy",`«${esc(plain(t.text))}» necesita <b>${fmt(t.min)} h</b> y hoy ${free>0?`quedan libres <b>${fmt(free)} h</b>${free>=t.min?" repartidas en huecos más cortos":""}`:"ya no queda tiempo libre"}. Libera tiempo en Hoy (baja o acorta otra tarea) o amplía tus bloques.`)}
       return false}}
   if(zone!==curZone)setPin(t,zone);
+  if(!anchoring){delete t.at;delete t.atDay}
   if(t.rt)t.rtCola=zone==='cola'?dk():null;
   delete secMode[zone];if(curZone)delete secMode[curZone];S.sortUI={m:secMode,d:sortDir};
   S.tasks.splice(S.tasks.indexOf(t),1);
@@ -429,7 +437,7 @@ function taskRow(t,when,zone){
   d.innerHTML=`<span class="grip" title="Arrastrar" aria-hidden="true">⋮⋮</span>
   <button class="dn" title="${t.done?"Volver a pendiente":"Marcar como hecha"}" aria-label="${t.done?"Volver a pendiente":"Marcar como hecha"}">✓</button>
   ${pdot(c)}<select class="cs" id="c-${t.id}" aria-label="Categoría" title="${esc(c.name)}" style="--cc:${c.color};--ct:${inkOn(c.color)}">${catOpts(t.cat)}</select>
-  <span class="tw"><div class="txt rtx" id="t-${t.id}" contenteditable="true" role="textbox" spellcheck="false" aria-label="Tarea" title="${esc(plain(t.text))}">${md(t.text)}</div>${tagPill(t)}${t.rt?`<span class="rtk" title="Rutina: vuelve a salir cada día que toca">🔁</span>`:""}</span>
+  <span class="tw"><div class="txt rtx" id="t-${t.id}" contenteditable="true" role="textbox" spellcheck="false" aria-label="Tarea" title="${esc(plain(t.text))}">${md(t.text)}</div>${tagPill(t)}${t.at!=null&&t.atDay===dk()?`<span class="atk" title="Empieza desde las ${ampm(hmL(t.at))}. Clic para quitar la hora fija">⏰ ${t.at===720?"12 p.m.":t.at===1080?"6 p.m.":ampm(hmL(t.at))} ✕</span>`:""}${t.rt?`<span class="rtk" title="Rutina: vuelve a salir cada día que toca">🔁</span>`:""}</span>
   <input class="mins" id="m-${t.id}" type="number" min="0" step="5" value="${t.min>0?t.min:""}" placeholder="?" aria-label="Minutos" title="${t.min>0?"Minutos":"Sin tiempo: escribe los minutos"}">
   ${t.done?`<span class="when" title="${esc(metaTip(t))}">${when}</span>`:`<span class="wc"><button type="button" class="when whenb" title="Mover a Hoy o Cola">${when}${pinOf(t)&&zone!=="hoy"?" 📌":""}</button>${zone==="cola"?`<button type="button" class="uph" title="Subir esta tarea a Hoy" aria-label="Subir a Hoy">↑ Hoy</button>`:zone==="hoy"?`<button type="button" class="uph dwn" title="Bajar esta tarea a la cima de Cola" aria-label="Bajar a Cola">↓ Cola</button>`:""}</span>`}
   <button class="x" aria-label="Borrar tarea">×</button>${metaTask(t)}`;
@@ -448,6 +456,7 @@ function taskRow(t,when,zone){
   q(".mins").onchange=e=>{const v=parseInt(e.target.value);t.min=v>0?v:0;commit()};
   q(".x").onclick=()=>askDel(`¿Borrar la tarea <b>«${esc(plain(t.text)||"sin texto")}»</b>?`,()=>{S.tasks=S.tasks.filter(x=>x.id!==t.id);commit();flashU("Tarea borrada.")});
   q(".tg").onclick=e=>tagMenu(e.currentTarget,t);
+  if(q(".atk"))q(".atk").onclick=()=>{delete t.at;delete t.atDay;commit();flash("Hora fija quitada.")};
   if(q(".whenb"))q(".whenb").onclick=e=>pinMenu(e.currentTarget,t);
   if(q(".uph"))q(".uph").onclick=()=>zone==="hoy"?moveTo(t.id,"cola",lastSec.cola[0]||null):moveTo(t.id,"hoy",null);
   if(t.done){q(".grip").style.visibility="hidden";return d}
@@ -671,7 +680,7 @@ let rtNeedReord=false;
 /* hora mínima de inicio de una tarea de rutina según su momento */
 const RTPS={m:0,t:720,n:1080};
 /* una tarea soltada dentro de la tarjeta Tarde o Noche queda anclada a ese momento hoy (pt/ptDay); si no, las rutinas usan su momento */
-const rtStart=t=>{if(t.sep)return 0;if(t.rtFree===dk())return 0; /* la moviste a mano hoy: ya no espera su momento */if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
+const rtStart=t=>{if(t.sep)return 0;if(t.at!=null&&t.atDay===dk())return t.at; /* hora fija elegida por ti */if(t.rtFree===dk())return 0; /* la moviste a mano hoy: ya no espera su momento */if(!t.rt)return 0;const r=S.routines.find(x=>x.id===t.rt);return r?RTPS[r.part]||0:0};
 let dropPart=null;
 document.addEventListener("drop",e=>{const c=e.target.closest&&e.target.closest(".pcard");dropPart=c?c.dataset.p:null},true);
 document.addEventListener("dragend",()=>setTimeout(()=>{dropPart=null},0));
@@ -833,6 +842,12 @@ function render(){
     /* un solo recuadro por día; dentro, una línea separa cada bloque */
     /* líneas automáticas del día: Tarde (12 p.m.) y Noche (6 p.m.), solo las que aún no pasaron */
     const secOf=m=>m<720?0:m<1080?1:2;let curSec=secOf(from);
+    const mkAuto=(k,dest,beforeTid)=>{const d=document.createElement("div");d.className="autosep";d.dataset.k=k;d.title="Suelta aquí una tarea para que empiece a esa hora";
+      d.innerHTML=k===1?"<b>Tarde</b><span>desde 12 p.m.</span>":"<b>Noche</b><span>desde 6 p.m.</span>";
+      d.addEventListener("dragover",e=>{if(dragId){e.preventDefault();d.classList.add("zover")}});
+      d.addEventListener("dragleave",()=>d.classList.remove("zover"));
+      d.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();d.classList.remove("zover");if(!dragId)return;const id=dragId;dragId=null;anchorAt(id,k===1?720:1080,beforeTid||null)});
+      dest.appendChild(d)};
     let box=null,day=null;
     groups.forEach(g=>{
       if(g.o!==day){day=g.o;box=document.createElement("div");box.className="bgrp day";L.appendChild(box);
@@ -845,9 +860,10 @@ function render(){
         d.innerHTML=`<b>Bloque ${g.i+1}</b><span>${ampm(g.b[0])} – ${ampm(g.b[1])}</span><span class="bt${used>=cap?" full":""}">${fmt(used)} h de ${fmt(cap)} h</span>`;
         tgt().appendChild(d);zoneDrop(d,zone)}
       g.tasks.forEach(t=>{
-        if(zone==="hoy"&&g.o===0&&!t.sep&&plan[t.id]&&plan[t.id].o===0){const k=secOf(plan[t.id].s);if(k>curSec){curSec=k;const d=document.createElement("div");d.className="autosep";d.innerHTML=k===1?"<b>Tarde</b><span>desde 12 p.m.</span>":"<b>Noche</b><span>desde 6 p.m.</span>";tgt().appendChild(d)}}
+        if(zone==="hoy"&&g.o===0&&!t.sep&&plan[t.id]&&plan[t.id].o===0){const k=secOf(plan[t.id].s);while(k>curSec){curSec++;mkAuto(curSec,tgt(),t.id)}}
         if(today){const pt=hoyPt(t);if(pt!==lastPt&&!(t.sep&&!pMin[pt]))ptCard(box,pt)}
         const el=t.sep?sepRow(t,zone):taskRow(t,whenFn(t),zone);if(plan[t.id])el.dataset.s=plan[t.id].s;tgt().appendChild(el)})});
+    if(zone==="hoy"&&box&&day===0){while(curSec<2){curSec++;mkAuto(curSec,box,null)}}
     if(zone==="hoy")gEventRows(L,ptCardAt,pT);
     /* resumen al pie de cada tarjeta, igual que el del día: % · tareas · usado de disponible · libre */
     /* si el filtro "Ver:" oculta tareas, cada tarjeta lo dice y permite mostrarlas otra vez */
