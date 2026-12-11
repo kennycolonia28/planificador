@@ -352,11 +352,20 @@ function zoneDrop(el,zone){
 const PM=document.createElement("div");PM.className="pm";PM.hidden=true;document.body.appendChild(PM);
 function pinMenu(btn,t){
   const cur=pinOf(t);
-  PM.innerHTML=`<div class="tph">Mover a…</div>`+[["hoy","Hoy"],["cola","Cola"]].map(([k,l])=>`<button type="button" data-k="${k}" class="${(cur||"cola")===k?"on":""}">${l}</button>`).join("");
+  const fixed=t.at!=null&&t.atDay===dk();
+  PM.innerHTML=`<div class="tph">Mover a…</div>`+[["hoy","Hoy"],["cola","Cola"]].map(([k,l])=>`<button type="button" data-k="${k}" class="${(cur||"cola")===k?"on":""}">${l}</button>`).join("")
+    +(cur==="hoy"&&!t.sep?`<div class="tph">Empezar hoy desde…</div><button type="button" data-k="at:720" class="${fixed&&t.at===720?"on":""}">⏰ 12 p.m. (Tarde)</button><button type="button" data-k="at:1080" class="${fixed&&t.at===1080?"on":""}">⏰ 6 p.m. (Noche)</button><div class="pmo"><input type="time" id="pmT" value="${fixed?hm(t.at):"20:00"}" aria-label="Hora"><button type="button" data-k="at:custom">Fijar</button></div>${fixed?`<button type="button" data-k="at:clear">✕ Quitar hora fija</button>`:""}`:"");
   PM.hidden=false;const r=btn.getBoundingClientRect();
   PM.style.left=Math.max(8,Math.min(r.left+scrollX,scrollX+document.documentElement.clientWidth-PM.offsetWidth-8))+"px";PM.style.top=(r.bottom+scrollY+4)+"px";
-  PM.onclick=e=>{const b=e.target.closest("button");if(!b)return;PM.hidden=true;
-    moveTo(t.id,b.dataset.k,null)};
+  PM.onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;
+    if(k.startsWith("at:")){const v=k.slice(3);let at=null;
+      if(v==="custom"){const x=PM.querySelector("#pmT").value;if(!x){flash("Elige una hora.");return}at=toM(x)}
+      else if(v!=="clear")at=+v;
+      PM.hidden=true;
+      if(at==null){delete t.at;delete t.atDay;commit();flash("Hora fija quitada.")}
+      else{t.at=at;t.atDay=dk();commit();flash("Empieza desde las "+ampm(hmL(at)).toLowerCase()+".")}
+      return}
+    PM.hidden=true;moveTo(t.id,k,null)};
 }
 function tagMenu(btn,t){
   PM.innerHTML=`<div class="tph">Etiqueta</div>`+S.tags.map(g=>`<button type="button" class="tgo${t.tag===g.id?" on":""}" data-g="${g.id}"><i style="background:${g.color}"></i>${esc(g.name)}</button>`).join("")+`<button type="button" class="tgo${t.tag?"":" on"}" data-g=""><i style="background:var(--free)"></i>Sin etiqueta</button>`;
